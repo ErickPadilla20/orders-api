@@ -1,0 +1,111 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PROJECT_NAME: orders-api
+
+jobs:
+  quality-gate:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: quality-gate
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.APP_URL || steps.deploy.outputs.deployment_url }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm install --global vercel@latest
+
+      - name: Configurar proyecto en Vercel
+        env:
+          NEEDS_JWT_SECRET: "true"
+        run: bash scripts/configure-vercel.sh "$PROJECT_NAME" express
+
+      - name: Grabar el commit dentro del build
+        run: |
+          printf 'export const BUILD_INFO = { gitSha: "%s", buildTime: "%s" };\n' \
+            "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > src/build-info.ts
+          cat src/build-info.ts
+
+      - name: Vincular, traer configuración y construir
+        run: |
+          vercel link --yes --project "$PROJECT_NAME" --token="$VERCEL_TOKEN"
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+
+      - name: Desplegar a producción
+        id: deploy
+        run: |
+          url=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          echo "deployment_url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployment: $url"
+
+      - name: Smoke test en producción (versión, login, pedido)
+        env:
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment_url }}
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          check() {
+            base="$1"
+            for i in $(seq 1 30); do
+              served=$(curl -fsS "$base/version" | jq -r .gitSha || true)
+              echo "$base → ${served:-<sin respuesta>} (intento $i)"
+              [ "$served" = "$GITHUB_SHA" ] && break
+              [ "$i" = 30 ] && { echo "::error::$base no sirve $GITHUB_SHA"; return 1; }
+              sleep 5
+            done
+            token=$(curl -fsS "$base/auth/login" -H 'content-type: application/json' \
+              -d '{"email":"cliente@demo.dev","password":"demo-password-123"}' | jq -r .data.accessToken)
+            curl -fsS "$base/orders" -H "authorization: Bearer $token" -H 'content-type: application/json' \
+              -d '{"items":[{"sku":"SMOKE-TEST","quantity":1,"unitPriceCents":100}]}' | jq -e '.data.status=="pending"' >/dev/null
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$base/orders")
+            [ "$code" = "401" ] || { echo "::error::/orders sin token respondió $code"; return 1; }
+            echo "$base: versión, login, crear pedido y 401 sin token ✔"
+          }
+          check "$DEPLOYMENT_URL"
+          if [ -n "$APP_URL" ]; then check "$APP_URL"; fi
+
+      - name: Medir tiempo commit → producción
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_TS: ${{ github.event.head_commit.timestamp }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          end=$(date -u +%s)
+          run_start=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" --jq .run_started_at)
+          pipeline_s=$((end - $(date -u -d "$run_start" +%s)))
+          commit_s=$pipeline_s
+          [ -n "$COMMIT_TS" ] && commit_s=$((end - $(date -u -d "$COMMIT_TS" +%s)))
+          {
+            echo "## Métrica de despliegue"
+            echo "| Métrica | Valor |"
+            echo "|---|---|"
+            echo "| Commit | \`${GITHUB_SHA::7}\` |"
+            echo "| Estado | $JOB_STATUS |"
+            echo "| Commit → producción | $((commit_s/60))m $((commit_s%60))s |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          printf '{"sha":"%s","status":"%s","pipeline_seconds":%d,"commit_to_prod_seconds":%d}\n' \
+            "$GITHUB_SHA" "$JOB_STATUS" "$pipeline_s" "$commit_s" | tee deploy-metrics.json
