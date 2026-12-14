@@ -10,7 +10,8 @@ describe("endpoints públicos", () => {
   it("/health y /version no se cachean", async () => {
     const { api } = makeApp();
     const health = await api.get("/health");
-    expect(health.body).toEqual({ status: "ok" });
+    expect(health.body).toMatchObject({ status: "ok" });
+    expect(health.body.uptimeSeconds).toBeGreaterThanOrEqual(0);
     expect(health.headers["cache-control"]).toBe("no-store");
     const version = await api.get("/version");
     expect(version.body.gitSha).toBe("abc123");

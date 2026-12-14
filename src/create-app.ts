@@ -18,6 +18,7 @@ export interface AppOptions {
 export function createApp({ store, jwtSecret, version, loginLimit = 10 }: AppOptions): Express {
   if (jwtSecret.length < 32) throw new Error("JWT_SECRET debe tener al menos 32 caracteres");
 
+  const startedAt = Date.now();
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", 1); // detrás del proxy de Vercel: IP real para el rate limit
@@ -37,7 +38,7 @@ export function createApp({ store, jwtSecret, version, loginLimit = 10 }: AppOpt
     res.json(openapi);
   });
   app.get("/health", (_req, res) => {
-    res.set("Cache-Control", "no-store").json({ status: "ok" });
+    res.set("Cache-Control", "no-store").json({ status: "ok", uptimeSeconds: Math.round((Date.now() - startedAt) / 1000) });
   });
   app.get("/version", (_req, res) => {
     res.set("Cache-Control", "no-store").json(version ?? { gitSha: "dev", buildTime: "unknown" });
