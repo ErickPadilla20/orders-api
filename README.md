@@ -6,9 +6,18 @@ API REST de pedidos con **autenticación JWT**, **validación** de entrada, **pr
 
 **Stack:** Node.js 22 · Express 5 · TypeScript · Zod · jsonwebtoken · Vitest + Supertest · Docker · GitHub Actions · Vercel
 
-## Resultados
+**Demo:** https://orders-api-zerorypers-projects.vercel.app · [`/openapi.json`](https://orders-api-zerorypers-projects.vercel.app/openapi.json) · [`/version`](https://orders-api-zerorypers-projects.vercel.app/version)
 
-> Se llenan con los números reales del pipeline.
+## Resultados (13 de diciembre de 2026)
+
+| Métrica | Valor |
+|---|---|
+| Cobertura de pruebas (líneas / ramas / funciones) | **99.3 % / 97.3 % / 97.8 %** con 43 pruebas — mínimo exigido por CI: 80 % |
+| Despliegues automáticos exitosos | **6 de 6** pushes a `main` desde que quedó configurado el proyecto |
+| Commit → producción, mediana | **1 min 25 s** (p90 1 min 28 s, máx. 1 min 29 s) |
+| Verificación en producción | Cada despliegue: SHA correcto, login, creación de pedido y 401 sin token |
+
+Los dos primeros despliegues fallaron mientras se configuraba: faltaba el secreto de Vercel y Vercel tomaba `src/app.ts` como punto de entrada. Se corrigieron en el pipeline; en ningún caso llegó una versión rota a producción.
 
 ## Endpoints
 
@@ -21,6 +30,7 @@ API REST de pedidos con **autenticación JWT**, **validación** de entrada, **pr
 | PATCH | `/orders/:id/status` | Bearer | Cambia el estado según la máquina de estados (abajo) |
 | DELETE | `/orders/:id` | Bearer (admin) | Borra el pedido |
 | GET | `/health`, `/version` | — | Salud y SHA del commit desplegado |
+| GET | `/openapi.json` | — | Contrato OpenAPI 3.1 |
 
 **Estados:** `pending → paid → shipped → delivered`, y `cancelled` solo desde `pending` o `paid`. Un cliente solo puede cancelar; avanzar el pedido es de admin. Una transición inválida responde **409** con las transiciones permitidas.
 
@@ -31,7 +41,7 @@ API REST de pedidos con **autenticación JWT**, **validación** de entrada, **pr
 Usuarios de demostración (públicos a propósito): `cliente@demo.dev`, `otro@demo.dev` (rol cliente) y `admin@demo.dev` (rol admin), todos con la contraseña `demo-password-123`.
 
 ```bash
-URL=https://<tu-dominio>.vercel.app   # o http://localhost:3000
+URL=https://orders-api-zerorypers-projects.vercel.app   # o http://localhost:3000
 TOKEN=$(curl -s $URL/auth/login -H 'content-type: application/json' \
   -d '{"email":"cliente@demo.dev","password":"demo-password-123"}' | jq -r .data.accessToken)
 
