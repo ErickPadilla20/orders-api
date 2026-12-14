@@ -7,7 +7,7 @@ import { HttpError } from "../lib/errors.js";
 import type { Store } from "../lib/store.js";
 
 const loginSchema = z.object({
-  email: z.email("Correo inválido"),
+  email: z.string().trim().toLowerCase().pipe(z.email("Correo inválido")),
   password: z.string().min(1, "Falta la contraseña").max(200),
 });
 

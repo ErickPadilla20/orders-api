@@ -17,6 +17,13 @@ describe("POST /auth/login", () => {
     expect(res.body.data.user).not.toHaveProperty("passwordHash");
   });
 
+  it("acepta el correo con mayúsculas o espacios", async () => {
+    const { api } = makeApp();
+    const res = await api.post("/auth/login").send({ email: "  Cliente@Demo.DEV ", password: PASSWORD });
+    expect(res.status).toBe(200);
+    expect(res.body.data.user.email).toBe("cliente@demo.dev");
+  });
+
   it("no distingue entre usuario inexistente y contraseña incorrecta", async () => {
     const { api } = makeApp();
     const a = await api.post("/auth/login").send({ email: "nadie@demo.dev", password: "x" });
