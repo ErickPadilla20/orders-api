@@ -4,6 +4,7 @@ import { requireAuth } from "./lib/auth.js";
 import { errorHandler, notFound } from "./lib/errors.js";
 import { requestId, securityHeaders } from "./lib/security.js";
 import type { Store } from "./lib/store.js";
+import { openapi } from "./openapi.js";
 import { authRouter } from "./routes/auth.js";
 import { ordersRouter } from "./routes/orders.js";
 
@@ -28,8 +29,12 @@ export function createApp({ store, jwtSecret, version, loginLimit = 10 }: AppOpt
     res.json({
       service: "orders-api",
       endpoints: ["POST /auth/login", "GET/POST /orders", "GET /orders/:id", "PATCH /orders/:id/status", "DELETE /orders/:id"],
+      openapi: "/openapi.json",
       source: "https://github.com/ErickPadilla20/orders-api",
     });
+  });
+  app.get("/openapi.json", (_req, res) => {
+    res.json(openapi);
   });
   app.get("/health", (_req, res) => {
     res.set("Cache-Control", "no-store").json({ status: "ok" });

@@ -33,6 +33,13 @@ describe("endpoints públicos", () => {
     expect(generated).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it("publica el contrato OpenAPI", async () => {
+    const { api } = makeApp();
+    const res = await api.get("/openapi.json");
+    expect(res.body.openapi).toBe("3.1.0");
+    expect(Object.keys(res.body.paths)).toContain("/orders/{id}/status");
+  });
+
   it("404 uniforme para rutas desconocidas", async () => {
     const { api } = makeApp();
     const res = await api.get("/nada");
