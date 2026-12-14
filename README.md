@@ -67,7 +67,7 @@ flowchart LR
     S --> M[métrica commit → producción]
 ```
 
-- **Un solo secreto** en GitHub: `VERCEL_TOKEN`. `scripts/configure-vercel.sh` crea el proyecto si no existe, desactiva la protección de despliegues (demo pública) y genera `JWT_SECRET` una sola vez directo en Vercel, cifrado: no está en el repo ni en GitHub.
+- **Un solo secreto** en GitHub: `VERCEL_TOKEN` (o `TOKEN`). `scripts/configure-vercel.sh` crea el proyecto si no existe, desactiva la protección de despliegues (demo pública) y genera `JWT_SECRET` una sola vez directo en Vercel, cifrado: no está en el repo ni en GitHub.
 - El SHA del commit se graba en `src/build-info.ts` antes del build, y el pipeline comprueba que producción sirve exactamente ese SHA.
 
 ## Decisiones de diseño

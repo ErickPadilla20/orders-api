@@ -28,7 +28,7 @@ jobs:
       name: production
       url: ${{ vars.APP_URL || steps.deploy.outputs.deployment_url }}
     env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN || secrets.TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
