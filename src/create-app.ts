@@ -2,7 +2,7 @@ import express, { type Express } from "express";
 
 import { requireAuth } from "./lib/auth.js";
 import { errorHandler, notFound } from "./lib/errors.js";
-import { securityHeaders } from "./lib/security.js";
+import { requestId, securityHeaders } from "./lib/security.js";
 import type { Store } from "./lib/store.js";
 import { authRouter } from "./routes/auth.js";
 import { ordersRouter } from "./routes/orders.js";
@@ -20,6 +20,7 @@ export function createApp({ store, jwtSecret, version, loginLimit = 10 }: AppOpt
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", 1); // detrás del proxy de Vercel: IP real para el rate limit
+  app.use(requestId);
   app.use(securityHeaders);
   app.use(express.json({ limit: "100kb" }));
 

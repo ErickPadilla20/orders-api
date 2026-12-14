@@ -26,6 +26,13 @@ describe("endpoints públicos", () => {
     expect(res.headers["x-powered-by"]).toBeUndefined();
   });
 
+  it("propaga un X-Request-Id válido o genera uno", async () => {
+    const { api } = makeApp();
+    expect((await api.get("/health").set("x-request-id", "abc-123")).headers["x-request-id"]).toBe("abc-123");
+    const generated = (await api.get("/health").set("x-request-id", "<script>")).headers["x-request-id"];
+    expect(generated).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
   it("404 uniforme para rutas desconocidas", async () => {
     const { api } = makeApp();
     const res = await api.get("/nada");
